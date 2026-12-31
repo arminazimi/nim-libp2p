@@ -9,6 +9,11 @@ import ../../../libp2p/[crypto/crypto, protocols/kademlia/protobuf]
 import ../../tools/[crypto, unittest]
 import ./utils
 
+type WideWaitMsg {.proto3.} = object
+  tWaitFor {.fieldNumber: 4, pint.}: int64
+
+const Uint32Modulus = 1'i64 shl 32
+
 suite "Ticket - sign and verify":
   test "signing bytes match the specified domain and SHA256 digest":
     let ticket = Ticket(
@@ -74,6 +79,19 @@ suite "Ticket - tamper detection":
     var t = signedTicket(key)
     t.tWaitFor = t.tWaitFor.get() + 1.secs
     check not t.verify(key.getPublicKey().get())
+
+  test "tWaitFor widened past uint32 on the wire decodes to the signed wait":
+    # uint32 per https://github.com/logos-co/logos-lips/blob/master/docs/anoncomms/raw/logos-service-discovery.md#base-message-structure
+    let key = PrivateKey.random()
+    let t = signedTicket(key)
+    let wideWait = t.tWaitFor.get().seconds + Uint32Modulus
+
+    # A repeated field overrides the earlier one, so this replaces tWaitFor.
+    let wire = Protobuf.encode(t) & Protobuf.encode(WideWaitMsg(tWaitFor: wideWait))
+    let decoded = Protobuf.decode(wire, Ticket)
+    check:
+      decoded.tWaitFor == t.tWaitFor
+      decoded.verify(key.getPublicKey().get())
 
 suite "Ticket - boundary values":
   test "all-zero time fields sign and verify correctly":

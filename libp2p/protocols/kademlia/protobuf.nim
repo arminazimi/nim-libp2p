@@ -73,7 +73,7 @@ type
     tMod* {.fieldNumber: 3, pint.}: Opt[UnixTimestamp]
       # field 3 - Last modification timestamp (Unix time in seconds)
     tWaitFor* {.fieldNumber: 4, ext.}: Opt[Duration]
-      # field 4 - Remaining wait time in seconds
+      # field 4 - Remaining wait time in seconds (uint32)
     signature* {.fieldNumber: 5.}: Opt[seq[byte]] # field 5 - Ed25519 signature
 
   # Register message for Service Discovery
